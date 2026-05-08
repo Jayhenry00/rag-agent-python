@@ -1,0 +1,52 @@
+from typing import List, Optional
+from pymilvus import MilvusClient, DataType
+from app.core.config import settings
+
+
+class VectorStoreService:
+
+    def __init__(self):
+        self.host = settings.MILVUS_HOST
+        self.port = settings.MILVUS_PORT
+        self.collection = settings.MILVUS_COLLECTION
+        self.client = MilvusClient(uri=f"http://{self.host}:{self.port}")
+        self._init_collection()
+
+    def _init_collection(self):
+        if not self.client.has_collection(self.collection):
+            self.client.create_collection(
+                collection_name=self.collection,
+                dimension=1024,
+                metric_type="COSINE",
+                auto_id=True
+            )
+
+    def insert(self, vectors: List[List[float]], texts: List[str], metadatas: Optional[List[dict]] = None):
+        if metadatas is None:
+            metadatas = [{} for _ in vectors]
+
+        data = []
+        for vec, text, meta in zip(vectors, texts, metadatas):
+            data.append({
+                "vector": vec,
+                "text": text,
+                "metadata": meta
+            })
+
+        self.client.insert(collection_name=self.collection, data=data)
+
+    def search(self, query_vector: List[float], top_k: int = 3) -> List[dict]:
+        results = self.client.search(
+            collection_name=self.collection,
+            data=[query_vector],
+            limit=top_k,
+            output_fields=["text", "metadata"]
+        )
+        chunks = []
+        for hit in results[0]:
+            chunks.append({
+                "content": hit["entity"]["text"],
+                "score": hit["distance"],
+                "metadata": hit["entity"]["metadata"]
+            })
+        return chunks
