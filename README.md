@@ -1,4 +1,4 @@
-# rag-agent-ai-v2
+# rag-agent-ai-python
 
 一个从零重构的 RAG 问答服务，支持文档入库、相似检索、基于检索的问答生成。
 
